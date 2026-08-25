@@ -151,10 +151,13 @@ func (s *Scheduler) Dispatch(ctx context.Context, attempts int, call func()) err
 type Publisher interface{ Publish(string) }
 
 func CommitAndNotify(repo *cdcstate.Repo, p Publisher, work func() error, commitErr, rollbackErr error) error {
-	p.Publish("success")
 	if err := repo.Execute(work, commitErr, rollbackErr); err != nil {
+		// Local write/commit failed: keep the failure receipt and do NOT publish
+		// a success notification downstream.
 		return err
 	}
+	// Only notify success once, and only after the commit actually succeeded.
+	p.Publish("success")
 	return nil
 }
 

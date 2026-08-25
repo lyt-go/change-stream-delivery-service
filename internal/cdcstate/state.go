@@ -167,15 +167,19 @@ func (w *Worker) Run(ctx context.Context, attempts int, call func()) error {
 type Repo struct{ Committed bool }
 
 func (r *Repo) Execute(work func() error, commitErr, rollbackErr error) (err error) {
-	defer func() {
-		if rollbackErr != nil {
-			err = rollbackErr
-		}
-	}()
 	if err = work(); err != nil {
+		// Original write/commit failure is the primary receipt. A rollback
+		// failure is only surfaced alongside it, never in place of it.
+		if rollbackErr != nil {
+			return fmt.Errorf("%w (rollback also failed: %v)", err, rollbackErr)
+		}
 		return err
 	}
 	if commitErr != nil {
+		// Commit failed: same rule — keep the commit failure, attach rollback if any.
+		if rollbackErr != nil {
+			return fmt.Errorf("%w (rollback also failed: %v)", commitErr, rollbackErr)
+		}
 		return commitErr
 	}
 	r.Committed = true

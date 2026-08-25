@@ -127,12 +127,13 @@ func (h *Handle) Close() error {
 	var err error
 	h.once.Do(func() {
 		h.p.mu.Lock()
+		// Always release the slot, even when closing the connection reports an
+		// error: a connection whose close failed must not keep occupying a pool
+		// slot, otherwise repeated batches leak slots until the pool is exhausted.
+		h.p.open--
 		if h.p.CloseErr != nil {
 			err = h.p.CloseErr
-			h.p.mu.Unlock()
-			return
 		}
-		h.p.open--
 		h.p.mu.Unlock()
 	})
 	return err

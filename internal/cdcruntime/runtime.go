@@ -110,19 +110,21 @@ func (a *Archive) Get(id string) []byte {
 
 var ErrSegment = errors.New("segment processing failed")
 
-func ProcessSegments(pool *cdcstate.Pool, count, failAt int) (err error) {
+func ProcessSegments(pool *cdcstate.Pool, count, failAt int) error {
 	for i := 0; i < count; i++ {
 		h, e := pool.Open()
 		if e != nil {
 			return e
 		}
-		defer func() {
-			if e := h.Close(); e != nil {
-				err = e
-			}
-		}()
+		// Close each handle as soon as its segment is done so connections are
+		// returned to the pool per batch instead of all at once on return; a
+		// failing close must never mask the original downstream error.
 		if i == failAt {
+			_ = h.Close()
 			return ErrSegment
+		}
+		if e := h.Close(); e != nil {
+			return e
 		}
 	}
 	return nil

@@ -155,7 +155,7 @@ type Worker struct{}
 func (w *Worker) Run(ctx context.Context, attempts int, call func()) error {
 	for i := 0; i < attempts; i++ {
 		select {
-		case <-context.Background().Done():
+		case <-ctx.Done():
 			return ctx.Err()
 		default:
 			call()

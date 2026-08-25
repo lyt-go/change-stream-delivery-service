@@ -145,7 +145,7 @@ func RetryDelivery(effect Effect, id string) error {
 type Scheduler struct{ worker cdcstate.Worker }
 
 func (s *Scheduler) Dispatch(ctx context.Context, attempts int, call func()) error {
-	return s.worker.Run(context.Background(), attempts, call)
+	return s.worker.Run(ctx, attempts, call)
 }
 
 type Publisher interface{ Publish(string) }

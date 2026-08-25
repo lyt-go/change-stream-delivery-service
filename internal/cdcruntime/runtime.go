@@ -130,14 +130,17 @@ func ProcessSegments(pool *cdcstate.Pool, count, failAt int) error {
 type Effect interface{ Do(string) error }
 
 func RetryDelivery(effect Effect, id string) error {
+	// 同一事件的所有重试共用一个幂等键，下游据此去重；
+	// 首次投递成功即返回，避免对下游产生重复副作用。
+	key := fmt.Sprintf("event:%s", id)
 	for attempt := 0; attempt < 2; attempt++ {
-		key := fmt.Sprintf("event:%s:%d", id, attempt)
 		if err := effect.Do(key); err != nil {
 			if attempt == 1 {
 				return err
 			}
 			continue
 		}
+		return nil
 	}
 	return nil
 }

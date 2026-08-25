@@ -138,6 +138,11 @@ type VersionStore struct {
 func (s *VersionStore) Apply(version int, status string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// 单调版本保护：旧版本的延迟回调不得覆盖更新版本已写入的状态，
+	// 否则一个滞后的回调会把已完成的任务退回处理中。
+	if version < s.version {
+		return
+	}
 	s.version = version
 	s.status = status
 }
